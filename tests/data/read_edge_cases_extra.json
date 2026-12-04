@@ -1,0 +1,159 @@
+{
+ "note": "Reader cases where these SDKs follow Python and TypeScript and the spec leaves the result open (Java differs): typed JDogo through the default reader, JDogo 1.x details, and a number too small for a double (Java keeps it as a BigDecimal). The shared cases are in spec/fixtures/read_edge_cases.json.",
+ "cases": [
+  {
+   "name": "v1_missing_cells_are_null",
+   "text": "@a,b,c\n1|x\n2|y|z",
+   "expected": [
+    {
+     "a": 1,
+     "b": "x",
+     "c": null
+    },
+    {
+     "a": 2,
+     "b": "y",
+     "c": "z"
+    }
+   ]
+  },
+  {
+   "name": "v1_nulls",
+   "text": "@nulls[3]",
+   "expected": [
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "name": "v1_nulls_zero",
+   "text": "@nulls[0]",
+   "expected": []
+  },
+  {
+   "name": "typed_doc",
+   "text": "!JDOGO/2 @doc\n@a,b\n1,2\n3,4",
+   "expected": [
+    {
+     "a": 1,
+     "b": 2
+    },
+    {
+     "a": 3,
+     "b": 4
+    }
+   ]
+  },
+  {
+   "name": "typed_doc_crlf",
+   "text": "!JDOGO/2 @doc\r\n{a:1}",
+   "expected": {
+    "a": 1
+   }
+  },
+  {
+   "name": "typed_tilde",
+   "text": "!JDOGO/2 @mode TYPED\n~",
+   "expected": null
+  },
+  {
+   "name": "typed_list_empty",
+   "text": "!JDOGO/2 @mode TYPED @list empty\n",
+   "expected": []
+  },
+  {
+   "name": "typed_list_nulls",
+   "text": "!JDOGO/2 @mode TYPED @list nulls count=3\n",
+   "expected": [
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "name": "typed_scalar_list",
+   "text": "!JDOGO/2 @mode TYPED @type list<int32>\n[1,2,3]",
+   "expected": [
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "name": "typed_string_list",
+   "text": "!JDOGO/2 @mode TYPED @type list<string>\n[a,b\\,c,d]",
+   "expected": [
+    "a",
+    "b,c",
+    "d"
+   ]
+  },
+  {
+   "name": "typed_scalar",
+   "text": "!JDOGO/2 @mode TYPED @type int32\n42",
+   "expected": 42
+  },
+  {
+   "name": "typed_fields",
+   "text": "!JDOGO/2 @mode TYPED\n@fields id:int32,name:string,ok:bool\n1|Ana|true\n2|B\\|o|false",
+   "expected": [
+    {
+     "id": 1,
+     "name": "Ana",
+     "ok": true
+    },
+    {
+     "id": 2,
+     "name": "B|o",
+     "ok": false
+    }
+   ]
+  },
+  {
+   "name": "typed_fields_one_row",
+   "text": "!JDOGO/2 @mode TYPED\n@fields id:int32,name:string\n1|Ana",
+   "expected": {
+    "id": 1,
+    "name": "Ana"
+   }
+  },
+  {
+   "name": "typed_fields_null_row",
+   "text": "!JDOGO/2 @mode TYPED\n@fields id:int32\n1\nnull\n2",
+   "expected": [
+    {
+     "id": 1
+    },
+    null,
+    {
+     "id": 2
+    }
+   ]
+  },
+  {
+   "name": "typed_leading_space",
+   "text": "  !JDOGO/2 @doc\n[1]",
+   "expected": "!JDOGO/2 @doc\n[1]"
+  },
+  {
+   "name": "typed_bom",
+   "text": "﻿!JDOGO/2 @doc\n[1]",
+   "expected": [
+    1
+   ]
+  },
+  {
+   "name": "number_forms",
+   "text": "[-0,0.0,1E2,1e-400,-.5,123456789012345678901234567890]",
+   "expected": [
+    0,
+    0.0,
+    100.0,
+    0.0,
+    -0.5,
+    123456789012345678901234567890
+   ]
+  }
+ ]
+}
