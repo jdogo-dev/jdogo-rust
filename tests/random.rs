@@ -7,8 +7,8 @@
 //! `JDOGO_RANDOM_ITERATIONS` raises the number of cases (the CI fuzz step does).
 
 use jdogo::{
-    decode, encode, encode_readable, encode_readable_with, encode_typed, encode_value, encode_with,
-    read, EncodeOptions, Map, ReadableOptions, Value,
+    decode, encode, encode_readable, encode_readable_with, encode_value, encode_with,
+    EncodeOptions, Map, Mode, ReadableOptions, Value,
 };
 
 /// SplitMix64: small, fast and good enough to explore the format.
@@ -197,11 +197,11 @@ fn random_values_round_trip_in_every_mode() {
                     .question("ORD-1001 a"),
             )
             .unwrap(),
-            encode_typed(&v).unwrap(),
+            encode_with(&v, &EncodeOptions::new().mode(Mode::Typed)).unwrap(),
             encode_value(&v).unwrap(),
         ];
         for text in texts {
-            match read(&text) {
+            match decode(&text) {
                 Ok(back) if back == v => {}
                 other => panic!(
                     "case {i}\nvalue   {}\nwritten {text:?}\nread    {other:?}",
@@ -236,7 +236,7 @@ fn same_json(a: &Value, b: &Value) -> bool {
 }
 
 fn check_text(text: &str) {
-    let Ok(v) = read(text) else { return };
+    let Ok(v) = decode(text) else { return };
     let time = EncodeOptions::new().time_deltas(true);
     for (name, out) in [
         ("compact", encode(&v)),
