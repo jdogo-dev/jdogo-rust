@@ -81,9 +81,20 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          submodules: true
           persist-credentials: false
-          token: ${{ secrets.SUBMODULES_TOKEN || github.token }}
+      # The shared fixtures: jdogo-spec at the commit the 'spec' submodule pins. jdogo-spec is private, so this
+      # step uses SUBMODULES_TOKEN, which needs read access to jdogo-spec only.
+      - name: Spec commit
+        id: spec
+        shell: bash
+        run: echo "sha=$(git ls-tree HEAD spec | awk '{print $3}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: jdogo-dev/jdogo-spec
+          ref: ${{ steps.spec.outputs.sha }}
+          path: spec
+          token: ${{ secrets.SUBMODULES_TOKEN }}
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 2026-11-15
         with:
           toolchain: stable
