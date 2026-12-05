@@ -97,6 +97,12 @@ const TRICKY: &[&str] = &[
     "|",
     "a|b",
     "{x=1}",
+    "\u{feff}x",
+    "!JDOGO/2 @doc",
+    "x~1",
+    "ORD-~1",
+    "ORD-^",
+    ".5",
 ];
 
 const ALPHABET: &str = ",;[]{}()\"\\\n\r\t~^@$+=:?#|/' abcXYZ019-_.é東😀";
@@ -174,52 +180,6 @@ fn table(r: &mut Rng, depth: usize) -> Value {
     Value::Array(rows)
 }
 
-// Two gaps every SDK shares today (Java, Python, TypeScript, Go and this crate write and read the same
-// bytes), reported to the spec rather than fixed in one SDK, so the bytes stay identical:
-//
-// * '@:' record lines: a list or object value followed by another field ('@:\na=[1] b=2') does not
-//   read back, because the reader skips the space before the next field.
-// * Readable tables: a hoisted prefix or suffix can leave a middle that starts with '~' or '^'
-//   ('@n,c^ORD-\n...\n,~1002'), written bare, so it reads as null or a ditto. The compact encoder
-//   quotes such middles.
-// * A top-level string that starts with U+FEFF is written bare, and readers drop it as a byte-order
-//   mark.
-//
-// The checks below skip exactly these shapes.
-
-fn record_line_gap(v: &Value) -> bool {
-    let Value::Array(rows) = v else { return false };
-    rows.iter().any(|r| match r {
-        Value::Object(m) => {
-            let n = m.len();
-            m.iter()
-                .enumerate()
-                .any(|(i, (_, x))| i + 1 < n && matches!(x, Value::Array(_) | Value::Object(_)))
-        }
-        _ => false,
-    })
-}
-
-fn has_marker_text(v: &Value) -> bool {
-    match v {
-        Value::String(s) => s.chars().skip(1).any(|c| c == '~' || c == '^'),
-        Value::Array(a) => a.iter().any(has_marker_text),
-        Value::Object(o) => o.values().any(has_marker_text),
-        _ => false,
-    }
-}
-
-/// A shape one of the shared gaps above covers, for text `out` written from `v`.
-fn known_gap(v: &Value, out: &str) -> bool {
-    let header = out.lines().next().unwrap_or("");
-    (out.starts_with("@:") && record_line_gap(v))
-        || (header.contains(['^', '$']) && has_marker_text(v))
-}
-
-fn bom_string(v: &Value) -> bool {
-    matches!(v, Value::String(s) if s.starts_with('\u{feff}'))
-}
-
 #[test]
 fn random_values_round_trip_in_every_mode() {
     let mut r = Rng(1);
@@ -227,26 +187,20 @@ fn random_values_round_trip_in_every_mode() {
     for i in 0..iterations(3000) {
         let v = random_value(&mut r, 0);
         let texts = [
-            (false, encode(&v).unwrap()),
-            (false, encode_with(&v, &time).unwrap()),
-            (true, encode_readable(&v).unwrap()),
-            (
-                true,
-                encode_readable_with(
-                    &v,
-                    &ReadableOptions::new()
-                        .dense_rows(true)
-                        .question("ORD-1001 a"),
-                )
-                .unwrap(),
-            ),
-            (false, encode_typed(&v).unwrap()),
-            (false, encode_value(&v).unwrap()),
+            encode(&v).unwrap(),
+            encode_with(&v, &time).unwrap(),
+            encode_readable(&v).unwrap(),
+            encode_readable_with(
+                &v,
+                &ReadableOptions::new()
+                    .dense_rows(true)
+                    .question("ORD-1001 a"),
+            )
+            .unwrap(),
+            encode_typed(&v).unwrap(),
+            encode_value(&v).unwrap(),
         ];
-        for (readable, text) in texts {
-            if readable && known_gap(&v, &text) {
-                continue;
-            }
+        for text in texts {
             match read(&text) {
                 Ok(back) if back == v => {}
                 other => panic!(
@@ -283,9 +237,6 @@ fn same_json(a: &Value, b: &Value) -> bool {
 
 fn check_text(text: &str) {
     let Ok(v) = read(text) else { return };
-    if bom_string(&v) {
-        return;
-    }
     let time = EncodeOptions::new().time_deltas(true);
     for (name, out) in [
         ("compact", encode(&v)),
@@ -293,9 +244,6 @@ fn check_text(text: &str) {
         ("readable", encode_readable(&v)),
     ] {
         let Ok(out) = out else { continue }; // nested deeper than MAX_DEPTH after 1.x reading
-        if name == "readable" && known_gap(&v, &out) {
-            continue;
-        }
         match decode(&out) {
             Ok(back) if same_json(&back, &v) => {}
             other => panic!(

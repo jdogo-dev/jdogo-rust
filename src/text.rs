@@ -104,7 +104,9 @@ pub(crate) fn needs_quote_value(s: &str, in_wrap: bool, top: bool) -> bool {
     if s.is_empty() || edge_space(s) {
         return true;
     }
-    if top && s.starts_with('@') {
+    // At the top level, text a reader would take for something else (spec 2.3 rule 7.3): a document
+    // header, a byte-order mark (every reader drops it) or the typed marker.
+    if top && (s.starts_with('@') || s.starts_with('\u{FEFF}') || s.starts_with("!JDOGO/")) {
         return true;
     }
     if s.chars().any(|c| unsafe_char(c, in_wrap)) {
