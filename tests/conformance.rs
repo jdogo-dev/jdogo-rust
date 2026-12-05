@@ -5,8 +5,8 @@
 use std::path::PathBuf;
 
 use jdogo::{
-    decode, encode, encode_readable_with, encode_typed, encode_value, encode_with, from_json, read,
-    EncodeOptions, Map, ReadableOptions, Value,
+    decode, encode, encode_readable_with, encode_value, encode_with, from_json, EncodeOptions, Map,
+    Mode, ReadableOptions, Value,
 };
 
 fn fixture(name: &str) -> Value {
@@ -136,8 +136,8 @@ fn conformance_round_trip() {
         let (id, data) = (str_of(vec, "id"), get(vec, "data"));
         let text = encode(data).unwrap();
         fails.check_equal(id, data, &must_decode(id, &text));
-        let typed = encode_typed(data).unwrap();
-        match read(&typed) {
+        let typed = encode_with(data, &EncodeOptions::new().mode(Mode::Typed)).unwrap();
+        match decode(&typed) {
             Ok(back) => fails.check_equal(&format!("{id} (typed)"), data, &back),
             Err(e) => fails.fail(format!("{id}: typed: {e}")),
         }
@@ -254,7 +254,7 @@ fn read_vectors() {
     let mut fails = Failures::default();
     for c in cases(&f, "cases") {
         let name = str_of(c, "name");
-        let got = read(str_of(c, "text"));
+        let got = decode(str_of(c, "text"));
         if get(c, "expected").as_str() == Some("error") {
             if let Ok(v) = got {
                 fails.fail(format!("{name}: want an error, got {v}"));
@@ -336,7 +336,7 @@ fn read_edge_cases() {
     let mut fails = Failures::default();
     for c in shared_cases.iter().chain(extra_cases) {
         let name = str_of(c, "name");
-        let got = read(str_of(c, "text"));
+        let got = decode(str_of(c, "text"));
         if get(c, "error") == &Value::Bool(true) {
             if let Ok(v) = got {
                 fails.fail(format!("{name}: want an error, got {v}"));
@@ -376,14 +376,14 @@ fn round_trip_vectors() {
             ));
             continue;
         }
-        match read(&text) {
+        match decode(&text) {
             Ok(back) => fails.check_equal(&format!("{name} (read back)"), value, &back),
             Err(e) => fails.fail(format!("{name}: read back: {e}")),
         }
     }
     for c in decodes {
         let name = str_of(c, "name");
-        match read(str_of(c, "text")) {
+        match decode(str_of(c, "text")) {
             Ok(v) => fails.check_equal(name, get(c, "expected"), &v),
             Err(e) => fails.fail(format!("{name}: {e}")),
         }
