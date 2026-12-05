@@ -10,7 +10,7 @@ use serde::Serialize;
 
 use crate::error::Error;
 use crate::value::{from_json, Value};
-use crate::{encode, read_with, DecodeOptions};
+use crate::{decode_with, encode, DecodeOptions};
 
 /// Converts any `Serialize` value to a [`Value`], keeping struct field order.
 pub fn to_value<T: Serialize + ?Sized>(v: &T) -> Result<Value, Error> {
@@ -35,5 +35,5 @@ pub fn from_str<T: DeserializeOwned>(text: &str) -> Result<T, Error> {
 
 /// [`from_str`] with reader limits.
 pub fn from_str_with<T: DeserializeOwned>(text: &str, opts: &DecodeOptions) -> Result<T, Error> {
-    from_value(&read_with(text, opts)?)
+    from_value(&decode_with(text, opts)?)
 }
