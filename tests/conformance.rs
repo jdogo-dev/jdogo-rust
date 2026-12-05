@@ -350,3 +350,43 @@ fn read_edge_cases() {
     }
     fails.finish("read edge cases");
 }
+
+/// Spec 2.3 section 7 (round_trip_vectors.json): every SDK writes each value byte for byte and reads
+/// it back.
+#[test]
+fn round_trip_vectors() {
+    let f = fixture("round_trip_vectors.json");
+    let mut fails = Failures::default();
+    let encodes = cases(&f, "encode");
+    let decodes = cases(&f, "decode");
+    assert!(!encodes.is_empty() && !decodes.is_empty());
+    for c in encodes {
+        let (name, value) = (str_of(c, "name"), get(c, "value"));
+        let text = match str_of(c, "mode") {
+            "compact" => encode(value),
+            "readable" => jdogo::encode_readable(value),
+            "value" => encode_value(value),
+            other => panic!("{name}: unknown mode {other:?}"),
+        }
+        .unwrap();
+        if text != str_of(c, "expected") {
+            fails.fail(format!(
+                "{name}: want {:?}, got {text:?}",
+                str_of(c, "expected")
+            ));
+            continue;
+        }
+        match read(&text) {
+            Ok(back) => fails.check_equal(&format!("{name} (read back)"), value, &back),
+            Err(e) => fails.fail(format!("{name}: read back: {e}")),
+        }
+    }
+    for c in decodes {
+        let name = str_of(c, "name");
+        match read(str_of(c, "text")) {
+            Ok(v) => fails.check_equal(name, get(c, "expected"), &v),
+            Err(e) => fails.fail(format!("{name}: {e}")),
+        }
+    }
+    fails.finish("round trip vectors");
+}

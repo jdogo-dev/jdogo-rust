@@ -678,8 +678,9 @@ impl<'a> Cursor<'a> {
             return Ok(Value::String(self.parse_quoted()?));
         }
         if !dense_cell && (ch == b'{' || ch == b'[') {
-            // a '{' or '[' always yields a value
-            return Ok(self.parse_value(false, false)?.unwrap_or(Value::Null));
+            // Ends at the bracket: the space after it separates the next field (spec 2.3 rule 7.1). A '{'
+            // or '[' always yields a value.
+            return Ok(self.parse_value_raw(false)?.unwrap_or(Value::Null));
         }
         let start = self.p;
         while !self.eof() {

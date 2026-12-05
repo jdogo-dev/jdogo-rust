@@ -9,7 +9,7 @@ use crate::encode::{
     all_objects, cell_count, collapse_guard, column_order, object_items, push_inline,
     string_values, Field, Kind,
 };
-use crate::number::{drop_leading_zero, java_double, whole_under_1e15};
+use crate::number::{java_double, whole_under_1e15};
 use crate::text::{
     len16, letter_or_digit_char, middle, needs_quote_raw, push_key, push_quoted, push_raw_string,
     snap_prefix, snap_suffix, token_estimate, write_affix,
@@ -483,7 +483,13 @@ fn push_readable_leaf(out: &mut String, f: &Field, v: Option<&Value>, in_wrap: b
         if f.prefix.len() + f.suffix.len() > s.len() {
             push_raw_string(out, s, in_wrap);
         } else {
-            push_raw_string(out, middle(s, f.prefix.len(), f.suffix.len()), in_wrap);
+            let mid = middle(s, f.prefix.len(), f.suffix.len());
+            if mid.starts_with('~') || mid.starts_with('^') {
+                // a bare leading '~' or '^' reads as null or ditto (spec 2.3 rule 7.2)
+                push_quoted(out, mid);
+            } else {
+                push_raw_string(out, mid, in_wrap);
+            }
         }
         return;
     }
@@ -765,7 +771,8 @@ fn push_hybrid_scalar(out: &mut String, v: &Value) {
             } else if whole_under_1e15(*x) {
                 out.push_str(&(*x as i64).to_string());
             } else {
-                out.push_str(&drop_leading_zero(java_double(*x)));
+                // a fraction keeps its leading zero: 0.5 reads as a number (spec 2.3 rule 7.4)
+                out.push_str(&java_double(*x));
             }
         }
         Value::String(s) => {
