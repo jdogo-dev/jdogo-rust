@@ -41,7 +41,7 @@ fn run(mode: &str, item: &Value) -> Outcome {
     match mode {
         "encode" | "timeencode" | "typedencode" | "reencode" => {
             let v = if mode == "reencode" {
-                jdogo::decode(input)
+                jdogo::decode_with(input, &jdogo::DecodeOptions::new().document_only(true))
             } else {
                 jdogo::from_json(input)
             };
@@ -52,7 +52,9 @@ fn run(mode: &str, item: &Value) -> Outcome {
             let time = jdogo::EncodeOptions::new().time_deltas(true);
             let text = match mode {
                 "timeencode" => jdogo::encode_with(&v, &time),
-                "typedencode" => jdogo::encode_typed(&v),
+                "typedencode" => {
+                    jdogo::encode_with(&v, &jdogo::EncodeOptions::new().mode(jdogo::Mode::Typed))
+                }
                 _ => jdogo::encode(&v),
             };
             match text {
@@ -61,12 +63,9 @@ fn run(mode: &str, item: &Value) -> Outcome {
             }
         }
         "decode" | "typeddecode" | "legacydecode" => {
-            let v = if mode == "decode" {
-                jdogo::decode(input)
-            } else {
-                jdogo::read(input)
-            };
-            match v {
+            // "decode" is the document reader the other SDKs' bridges use; the others read everything.
+            let opts = jdogo::DecodeOptions::new().document_only(mode == "decode");
+            match jdogo::decode_with(input, &opts) {
                 Ok(v) => Outcome::Json(v.to_json()),
                 Err(e) => failure(&e),
             }

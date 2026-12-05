@@ -19,17 +19,20 @@ pub enum Error {
     Json(String),
     /// A serde conversion failed (the `serde` feature).
     Serde(String),
+    /// An invalid option, such as `time_deltas` with a mode other than `Mode::Compact`.
+    InvalidArgument(String),
 }
 
 impl Error {
-    /// The error's kind as the other SDKs name it: `SyntaxError`, `LimitError`, `JsonError` or
-    /// `SerdeError`.
+    /// The error's kind as the other SDKs name it: `SyntaxError`, `LimitError`, `JsonError`,
+    /// `SerdeError` or `InvalidArgument`.
     pub fn kind_name(&self) -> &'static str {
         match self {
             Error::Syntax { .. } => "SyntaxError",
             Error::Limit(_) => "LimitError",
             Error::Json(_) => "JsonError",
             Error::Serde(_) => "SerdeError",
+            Error::InvalidArgument(_) => "InvalidArgument",
         }
     }
 }
@@ -43,6 +46,7 @@ impl fmt::Display for Error {
             Error::Limit(msg) => f.write_str(msg),
             Error::Json(msg) => write!(f, "invalid JSON: {msg}"),
             Error::Serde(msg) => write!(f, "serde: {msg}"),
+            Error::InvalidArgument(msg) => f.write_str(msg),
         }
     }
 }

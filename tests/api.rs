@@ -1,3 +1,4 @@
+#![allow(deprecated)] // also exercises the 2.x names, kept until 3.1
 //! Unit tests: numbers, strings in every mode, ditto and differences, errors and limits, typed text,
 //! the value model and column choices that must match the Java codec byte for byte.
 
@@ -407,7 +408,7 @@ fn map_and_value_model() {
         Value::from("a\"\\\n\r\t\u{8}\u{c}\u{1f}é").to_json(),
         r#""a\"\\\n\r\t\b\f\u001fé""#
     );
-    assert_eq!(jdogo::SPEC_VERSION, "2.3.0");
+    assert_eq!(jdogo::SPEC_VERSION, "2.3.1");
 }
 
 #[test]

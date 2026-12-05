@@ -11,7 +11,7 @@ JDogo is a compact, lossless text format for JSON-like data, made for LLM prompt
 
 `id+` stores each id as the difference from the one above.
 
-This crate implements **JDogo spec 2.3.0**. It writes the same bytes as the [Python](https://github.com/jdogo-dev/jdogo-python), [TypeScript](https://github.com/jdogo-dev/jdogo-js), [Java](https://github.com/jdogo-dev/jdogo-java), [Go](https://github.com/jdogo-dev/jdogo-go), [Dart](https://github.com/jdogo-dev/jdogo-dart) and [Swift](https://github.com/jdogo-dev/jdogo-swift) SDKs on every shared vector in [jdogo-spec](https://github.com/jdogo-dev/jdogo-spec), and reads everything they write.
+This crate implements **JDogo spec 2.3.1**. It writes the same bytes as the [Python](https://github.com/jdogo-dev/jdogo-python), [TypeScript](https://github.com/jdogo-dev/jdogo-js), [Java](https://github.com/jdogo-dev/jdogo-java), [Go](https://github.com/jdogo-dev/jdogo-go), [Dart](https://github.com/jdogo-dev/jdogo-dart) and [Swift](https://github.com/jdogo-dev/jdogo-swift) SDKs on every shared vector in [jdogo-spec](https://github.com/jdogo-dev/jdogo-spec), and reads everything they write.
 
 ## Install
 
@@ -19,7 +19,7 @@ This crate implements **JDogo spec 2.3.0**. It writes the same bytes as the [Pyt
 [dependencies]
 jdogo = "2.4"
 # or, to encode and decode your own Serialize / Deserialize types:
-jdogo = { version = "2.4", features = ["serde"] }
+jdogo = { version = "3.0", features = ["serde"] }
 ```
 
 Rust 1.75 or newer. No dependencies by default; the `serde` feature adds `serde` and `serde_json`.
@@ -36,7 +36,7 @@ let orders = jdogo!([
 let text = jdogo::encode(&orders)?;
 assert_eq!(text, "@id,status,total\n1001,shipped,20\n1002,pending,25.5");
 
-let back = jdogo::read(&text)?;
+let back = jdogo::decode(&text)?;
 assert_eq!(back, orders);
 let first = &back.as_array().unwrap()[0];
 assert_eq!(first.get("id"), Some(&Value::Int(1001)));
@@ -60,14 +60,15 @@ let back: Vec<Order> = jdogo::from_str(&text)?;
 | `encode(&v)` | The compact document: column differences (`id+`), dictionaries (`status@a;b`), shared prefixes and suffixes (`email$@example.com`), constants (`n=42`), ditto marks (`^`). The default, lossless format. | 2.0, 2.3 |
 | `encode_with(&v, &EncodeOptions::new().time_deltas(true))` | The same, with columns of UTC timestamps stored as differences (`ts+t`, `ts+t3`). Readers on spec 2.1 reject them, so turn it on once every reader is on 2.2. | 2.2 |
 | `encode_readable(&v)` | Readable JDogo: full keys and values, no differences or dictionaries; wide sparse rows as `@:` record lines. Larger, but easy to read in logs and prompts. `encode_readable_with` takes `ReadableOptions::new().question(q).dense_rows(true)`, matching the other SDKs' prompt encoder. | 2.3 §3 |
-| `encode_typed(&v)` | Typed JDogo: a line `!JDOGO/2 @doc`, then the compact document. | 2.0 §8 |
+| `encode_with(&v, &EncodeOptions::new().mode(Mode::Typed))` | Typed JDogo: a line `!JDOGO/2 @doc`, then the compact document. | 2.0 §8 |
 | `encode_value(&v)` | One value on one line, readable on its own (a context value, a tool payload). | 2.1 §2 |
 | `to_string(&t)` (`serde`) | `encode` for any `Serialize` type. | |
 
 | Function | Reads |
 |---|---|
-| `read(text)` | The default reader (spec 2.1 §10): ignores a byte-order mark, reads typed JDogo and documents (which include any JSON), and falls back to the JDogo 1.x reader only when the text is not a valid document and carries a 1.x marker. |
-| `decode(text)` | Documents and JSON only. |
+| `decode(text)` | Everything, as in every JDogo SDK (spec 2.1 §10): ignores a byte-order mark, reads compact, readable and typed JDogo and any JSON, and falls back to the JDogo 1.x reader only when the text is not a valid document and carries a 1.x marker. |
+
+The 3.0 names are the same in every JDogo SDK: `encode` (with `encode_with` and a `Mode`) and `decode`. `read`, `read_with`, `encode_typed` and `encode_typed_with` still work but are deprecated until 3.1 (`read` is now `decode`). In 2.x `decode` read documents and JSON only; it now also reads typed and 1.x text, and `decode_with(text, &DecodeOptions::new().document_only(true))` keeps the 2.x behaviour. `time_deltas` with a mode other than `Mode::Compact` returns `Error::InvalidArgument`.
 | `from_str::<T>(text)` (`serde`) | `read`, then converts the result to `T`. |
 
 Malformed text returns `Error::Syntax` with the byte offset; readers never invent values such as nulls for missing cells, and invalid input never panics. Documents nested deeper than 64 levels or with more than 100,000 items in one list return `Error::Limit` (change the limits with `read_with` / `decode_with` and `DecodeOptions::new().max_depth(n).max_collection(n)`). The encoders refuse values nested deeper than 64 levels, so they never write text a reader would reject.
