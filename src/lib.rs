@@ -1,6 +1,6 @@
 //! JDogo for Rust: a compact, lossless text format for JSON-like data, aimed at LLM prompts and APIs.
 //!
-//! This crate implements the JDogo spec 2.3.1 codec and writes the same bytes as the Java, Python,
+//! This crate implements the JDogo spec 2.3.2 codec and writes the same bytes as the Java, Python,
 //! TypeScript, Go, Dart and Swift SDKs on every shared conformance vector.
 //!
 //! A list of objects becomes a table whose structure appears once, in a header:
@@ -51,7 +51,7 @@ struct ReadmeDoctests;
 use legacy::{looks_v1, LegacyReader, TYPED_DOC_MARKER, TYPED_V1_HEADER};
 
 /// The JDogo specification this crate implements.
-pub const SPEC_VERSION: &str = "2.3.1";
+pub const SPEC_VERSION: &str = "2.3.2";
 
 /// The readers' default depth limit, the same in every SDK: documents nested deeper are refused. The
 /// encoders refuse values nested deeper, so they never write text a reader would reject.
@@ -60,6 +60,10 @@ pub const MAX_DEPTH: usize = 64;
 /// The readers' default size limit, the same in every SDK: one list or table may hold at most this
 /// many items.
 pub const MAX_COLLECTION: usize = 100_000;
+
+/// The default number of characters a document may copy through column constants, dictionaries,
+/// prefixes, suffixes and `^` cells (spec 2.3.2 section 8).
+pub const MAX_EXPANSION: u64 = 50_000_000;
 
 // ------------------------------------------------------------------ writing
 
@@ -221,6 +225,9 @@ pub struct DecodeOptions {
     pub max_depth: usize,
     /// How many items one list or table may hold (default [`MAX_COLLECTION`]).
     pub max_collection: usize,
+    /// How many characters a document may copy through column constants, dictionaries, prefixes, suffixes
+    /// and `^` cells (default [`MAX_EXPANSION`], spec 2.3.2 section 8).
+    pub max_expansion: u64,
     /// Read compact and readable documents and JSON only, as [`decode`] did in 2.x: typed and 1.x text
     /// return [`Error::Syntax`]. For input that must be a document (default `false`).
     pub document_only: bool,
@@ -231,6 +238,7 @@ impl Default for DecodeOptions {
         DecodeOptions {
             max_depth: MAX_DEPTH,
             max_collection: MAX_COLLECTION,
+            max_expansion: MAX_EXPANSION,
             document_only: false,
         }
     }
@@ -259,6 +267,12 @@ impl DecodeOptions {
         self.max_collection = n;
         self
     }
+
+    /// Sets the expansion limit.
+    pub fn max_expansion(mut self, n: u64) -> DecodeOptions {
+        self.max_expansion = n;
+        self
+    }
 }
 
 /// Reads JDogo text, the same in every JDogo SDK: compact, readable and typed (`!JDOGO/2`) text, any
@@ -272,18 +286,30 @@ pub fn decode(text: &str) -> Result<Value, Error> {
 /// [`decode`] with limits.
 pub fn decode_with(text: &str, opts: &DecodeOptions) -> Result<Value, Error> {
     if opts.document_only {
-        return decode::decode_document(text, opts.max_depth, opts.max_collection);
+        return decode::decode_document(
+            text,
+            opts.max_depth,
+            opts.max_collection,
+            opts.max_expansion,
+        );
     }
     let text = text.strip_prefix('\u{FEFF}').unwrap_or(text);
     let legacy = LegacyReader {
         max_depth: opts.max_depth,
         max_collection: opts.max_collection,
+        max_expansion: opts.max_expansion,
     };
     if text.trim().starts_with("!JDOGO/2") {
         return legacy.decode_typed(text);
     }
-    match decode::decode_document(text, opts.max_depth, opts.max_collection) {
-        Err(_) if looks_v1(text) => legacy.decode_v1(text),
+    match decode::decode_document(
+        text,
+        opts.max_depth,
+        opts.max_collection,
+        opts.max_expansion,
+    ) {
+        // a limit is the answer, not a sign of 1.x text
+        Err(Error::Syntax { .. }) if looks_v1(text) => legacy.decode_v1(text),
         r => r,
     }
 }

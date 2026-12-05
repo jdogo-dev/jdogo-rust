@@ -408,7 +408,7 @@ fn map_and_value_model() {
         Value::from("a\"\\\n\r\t\u{8}\u{c}\u{1f}é").to_json(),
         r#""a\"\\\n\r\t\b\f\u001fé""#
     );
-    assert_eq!(jdogo::SPEC_VERSION, "2.3.1");
+    assert_eq!(jdogo::SPEC_VERSION, "2.3.2");
 }
 
 #[test]
