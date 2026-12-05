@@ -17,6 +17,16 @@ pub(crate) struct Cursor<'a> {
     depth: usize,
     max_depth: usize,
     max_collection: usize,
+    max_expansion: u64,
+    expansion: u64,
+}
+
+/// The length of text[start..end] without the spaces and tabs at its end (rule 8.1: text as written).
+fn written_size(s: &[u8], start: usize, mut end: usize) -> usize {
+    while end > start && (s[end - 1] == b' ' || s[end - 1] == b'\t') {
+        end -= 1;
+    }
+    end - start
 }
 
 fn trim_space_tab(s: &str) -> &str {
@@ -78,6 +88,18 @@ impl<'a> Cursor<'a> {
 
     fn leave(&mut self) {
         self.depth -= 1;
+    }
+
+    /// Counts a copied value (spec 2.3.2 rule 8.1) and fails past the expansion limit (rule 8.2).
+    fn copy(&mut self, size: usize) -> R<()> {
+        self.expansion += size as u64;
+        if self.expansion > self.max_expansion {
+            return Err(Error::Limit(format!(
+                "Maximum expansion exceeded: more than {} characters copied by constants, dictionaries, prefixes, suffixes and '^' cells",
+                self.max_expansion
+            )));
+        }
+        Ok(())
     }
 
     fn check_size(&self, n: usize) -> R<()> {
@@ -384,9 +406,13 @@ impl<'a> Cursor<'a> {
             }
             b'=' => {
                 self.p += 1;
-                let Some(v) = self.parse_value(false, false)? else {
+                self.skip_ws(false);
+                let start = self.p;
+                let Some(v) = self.parse_value_raw(false)? else {
                     return self.fail("empty constant");
                 };
+                f.const_size = written_size(self.s, start, self.p);
+                self.skip_ws(false);
                 f.kind = Kind::Const;
                 f.const_val = v;
             }
@@ -395,6 +421,7 @@ impl<'a> Cursor<'a> {
                 f.kind = Kind::Dict;
                 loop {
                     // Read like Java's readRaw: up to , ] } ; or the line end; ':' and brackets are text.
+                    let start = self.p;
                     if self.at(b'"') {
                         let q = self.parse_quoted()?;
                         f.dict.push(q);
@@ -402,6 +429,7 @@ impl<'a> Cursor<'a> {
                         let t = self.parse_value_token(false);
                         f.dict.push(t.to_string());
                     }
+                    f.dict_sizes.push(written_size(self.s, start, self.p));
                     if !self.at(b';') {
                         break;
                     }
@@ -444,6 +472,7 @@ impl<'a> Cursor<'a> {
                 continue;
             }
             f.kind = Kind::Affix;
+            let start = self.p;
             let val = if self.at(b'"') {
                 self.parse_quoted()?
             } else {
@@ -458,6 +487,7 @@ impl<'a> Cursor<'a> {
                 }
                 trim_space_tab(&self.text[start..self.p]).to_string()
             };
+            f.affix_size += written_size(self.s, start, self.p);
             if m == b'^' {
                 f.prefix = val;
             } else {
@@ -483,6 +513,7 @@ impl<'a> Cursor<'a> {
     ) -> R<()> {
         for f in fields.iter_mut() {
             if f.kind == Kind::Const {
+                self.copy(f.const_size)?;
                 target.insert(f.name.clone(), f.const_val.clone()); // each row gets its own copy
                 continue;
             }
@@ -586,8 +617,12 @@ impl<'a> Cursor<'a> {
                 } else {
                     None
                 };
-                match idx.and_then(|i| f.dict.get(i)) {
-                    Some(s) => return Ok(Some(Value::String(s.clone()))),
+                match idx.and_then(|i| f.dict.get(i).map(|s| (s, f.dict_sizes[i]))) {
+                    Some((s, size)) => {
+                        let s = s.clone();
+                        self.copy(size)?;
+                        return Ok(Some(Value::String(s)));
+                    }
                     // an error, not a value, as in Java
                     None => return self.fail(format!("dictionary index out of range: {tok:?}")),
                 }
@@ -597,6 +632,7 @@ impl<'a> Cursor<'a> {
                     self.p += 1;
                     return Ok(Some(Value::Null));
                 }
+                self.copy(f.affix_size)?;
                 let mid = if f.delta {
                     self.running_value(f, in_wrap)?.to_string()
                 } else if self.at(b'"') {
@@ -628,12 +664,15 @@ impl<'a> Cursor<'a> {
             }
             if q >= self.s.len() || b",]};\n\r".contains(&self.s[q]) {
                 self.p += 1;
+                self.copy(f.prev_size)?;
                 return Ok(Some(f.prev_val.clone().unwrap_or(Value::Null)));
             }
         }
+        let start = self.p;
         let v = self.parse_value_raw(in_wrap)?; // parse_fields has skipped the spaces before the cell
         if let Some(v) = &v {
             f.prev_val = Some(v.clone());
+            f.prev_size = written_size(self.s, start, self.p);
             self.skip_ws(false);
         }
         Ok(v)
@@ -844,7 +883,12 @@ fn starts_with_header(s: &str) -> bool {
         == Some(b'@')
 }
 
-pub(crate) fn decode_document(text: &str, max_depth: usize, max_collection: usize) -> R<Value> {
+pub(crate) fn decode_document(
+    text: &str,
+    max_depth: usize,
+    max_collection: usize,
+    max_expansion: u64,
+) -> R<Value> {
     let text = text.strip_prefix('\u{FEFF}').unwrap_or(text); // a byte-order mark is not part of the document
     let s = text.trim_end_matches(['\r', '\n']);
     if s.trim_matches([' ', '\t', '\r', '\n']).is_empty() {
@@ -857,6 +901,8 @@ pub(crate) fn decode_document(text: &str, max_depth: usize, max_collection: usiz
         depth: 0,
         max_depth,
         max_collection,
+        max_expansion,
+        expansion: 0,
     };
     c.document()
 }

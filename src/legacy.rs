@@ -85,6 +85,7 @@ pub(crate) fn looks_v1(text: &str) -> bool {
 pub(crate) struct LegacyReader {
     pub max_depth: usize,
     pub max_collection: usize,
+    pub max_expansion: u64,
 }
 
 /// Splits on line endings ('\n' or '\r\n') and drops empty lines, as the 1.x readers do.
@@ -152,7 +153,9 @@ impl LegacyReader {
         let lines = non_empty_lines(s);
         let pipes = lines[1..].iter().any(|l| l.contains('|'));
         if !pipes {
-            if let Ok(v) = decode_document(s, self.max_depth, self.max_collection) {
+            if let Ok(v) =
+                decode_document(s, self.max_depth, self.max_collection, self.max_expansion)
+            {
                 return Ok(v);
             }
         }
@@ -296,7 +299,12 @@ impl LegacyReader {
     pub fn decode_typed(&self, text: &str) -> R<Value> {
         for marker in ["!JDOGO/2 @doc\n", "!JDOGO/2 @doc\r\n"] {
             if let Some(rest) = text.strip_prefix(marker) {
-                return decode_document(rest, self.max_depth, self.max_collection);
+                return decode_document(
+                    rest,
+                    self.max_depth,
+                    self.max_collection,
+                    self.max_expansion,
+                );
             }
         }
         let mut s = text.trim();
