@@ -49,6 +49,12 @@ pub(crate) struct Field {
     pub prev: i64,
     pub has_prev: bool,
     pub prev_val: Option<Value>,
+    // Copy sizes (spec 2.3.2 rule 8.1): the text as written of the constant, each dictionary entry, the
+    // prefix plus suffix, and the cell that a '^' repeats.
+    pub const_size: usize,
+    pub dict_sizes: Vec<usize>,
+    pub affix_size: usize,
+    pub prev_size: usize,
 }
 
 impl Field {
@@ -69,6 +75,10 @@ impl Field {
             prev: 0,
             has_prev: false,
             prev_val: None,
+            const_size: 0,
+            dict_sizes: Vec::new(),
+            affix_size: 0,
+            prev_size: 0,
         }
     }
 
