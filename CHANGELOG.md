@@ -1,5 +1,12 @@
 # Changelog
 
+
+## v3.0.1 (2026-12-06)
+
+Spec 2.3.2. No output changes: every document is written with the same bytes as 3.0.0.
+
+- **Security: expansion limit (spec 2.3.2 section 8).** Column constants, dictionary entries, prefixes, suffixes and `^` cells let a short document stand for far more data, and the decoder cloned each copy: a 0.3 MB document took 13 s and 9.7 GB of memory to decode. `decode` now counts what these copy and returns `Error::Limit` past 50,000,000 characters (`DecodeOptions::max_expansion`, `MAX_EXPANSION`); that document now fails at once.
+- A limit error is no longer retried as 1.x text.
 ## v3.0.0 (2026-12-05)
 
 The first release, with the 3.0 names that every JDogo SDK shares. It implements spec 2.3.1 and writes the same bytes as the Java, Python, TypeScript, Go, Dart and Swift SDKs.
