@@ -1,6 +1,6 @@
 [package]
 name = "jdogo"
-version = "3.0.0"
+version = "3.0.1"
 edition = "2021"
 rust-version = "1.75"
 description = "JDogo: a compact, lossless text format for JSON-like data, aimed at LLM prompts (spec 2.3.2 codec)"
