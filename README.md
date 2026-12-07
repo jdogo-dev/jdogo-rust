@@ -51,10 +51,11 @@ let text = jdogo::encode(&orders)?;
 
 let back = jdogo::decode(&text)?;
 assert_eq!(back, orders);
+# Ok::<(), jdogo::Error>(())
 ```
 
 With `features = ["serde"]`:
-```rust
+```rust,ignore
 #[derive(serde::Serialize, serde::Deserialize)]
 struct Order { id: u64, status: String, total: f64 }
 
@@ -91,7 +92,7 @@ let back: Vec<Order> = jdogo::from_str(&text)?;
 
 ## Modes, timestamps & security limits
 
-```rust
+```rust,ignore
 use jdogo::{EncodeOptions, DecodeOptions, Mode};
 
 // Readable mode or delta-encoded UTC timestamps (+t / +t3):
