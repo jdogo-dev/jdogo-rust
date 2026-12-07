@@ -17,7 +17,7 @@ This crate implements **JDogo spec 2.3.2**. It writes the same bytes as the [Jav
 
 ```toml
 [dependencies]
-jdogo = "2.4"
+jdogo = "3.0"
 # or, to encode and decode your own Serialize / Deserialize types:
 jdogo = { version = "3.0", features = ["serde"] }
 ```
