@@ -1,4 +1,12 @@
+<p align="center"><a href="https://jdogo.dev"><img src="https://jdogo.dev/assets/readme/hero.svg" alt="The same five records cost 121 tokens as JSON, 83 as TOON and 67 as JDogo" width="100%"></a></p>
+
 # JDogo for Rust
+
+[![crates.io](https://img.shields.io/crates/v/jdogo.svg)](https://crates.io/crates/jdogo)
+[![docs.rs](https://img.shields.io/docsrs/jdogo)](https://docs.rs/jdogo)
+[![License](https://img.shields.io/badge/license-Apache--2.0-green.svg)](https://www.apache.org/licenses/LICENSE-2.0)
+[![Spec](https://img.shields.io/badge/spec-2.3.2-2e44d6.svg)](https://github.com/jdogo-dev/jdogo-spec)
+[![Docs](https://img.shields.io/badge/docs-jdogo.dev-orange.svg)](https://jdogo.dev/docs/sdks)
 
 JDogo is a compact, lossless text format for JSON-like data, made for LLM prompts and APIs. A list of objects becomes a table whose structure appears once, in a header, and the rows hold only values:
 
@@ -12,6 +20,26 @@ JDogo is a compact, lossless text format for JSON-like data, made for LLM prompt
 `id+` stores each id as the difference from the one above.
 
 This crate implements **JDogo spec 2.3.2**. It writes the same bytes as the [Java](https://github.com/jdogo-dev/jdogo-java), [Python](https://github.com/jdogo-dev/jdogo-python), [TypeScript](https://github.com/jdogo-dev/jdogo-js), [Go](https://github.com/jdogo-dev/jdogo-go), [C#](https://github.com/jdogo-dev/jdogo-csharp), [Dart](https://github.com/jdogo-dev/jdogo-dart), [Swift](https://github.com/jdogo-dev/jdogo-swift), [PHP](https://github.com/jdogo-dev/jdogo-php) and [Ruby](https://github.com/jdogo-dev/jdogo-ruby) SDKs on every shared vector in [jdogo-spec](https://github.com/jdogo-dev/jdogo-spec), and reads everything they write.
+
+**[Try it on your own data in the playground →](https://jdogo.dev/playground)** · [Docs for Rust](https://jdogo.dev/docs/sdk/rust) · [Benchmarks](https://jdogo.dev/benchmarks) · [Every SDK](https://jdogo.dev/docs/sdks)
+
+## Why JDogo
+
+| | Measured |
+|---|---|
+| **Fewer tokens** | −53% prompt tokens against JSON, −30% against TOON 4.4, on 60 production payloads (o200k) |
+| **Smaller on the wire** | 66% fewer bytes than minified JSON on 200 test payloads, 31% fewer after gzip and 21% smaller than Avro after gzip |
+| **Lossless** | 200 of 200 round trips exact: key order, integers beyond 64 bits, every decimal digit, `null` kept apart from a missing value |
+| **No schema to share** | Each document carries its own header, so a new field is a new column; Avro with an inferred schema kept 161 of the same 200 |
+| **Same accuracy for models** | Five current models answered table questions about as well from JDogo as from JSON (364 vs 369 of 370, not a significant difference), with 40% fewer input tokens |
+| **One format, eleven languages** | Every SDK writes the same bytes and reads every other's output, checked by shared vectors and cross-language fuzzing on every build |
+| **Safe to adopt** | Any JSON is valid JDogo, so a reader accepts both and you can switch one service at a time |
+
+## Where it fits
+
+- **LLM prompts and agent tool results.** Encode rows before they go into a prompt: the model reads them as accurately as JSON, for about half the tokens.
+- **APIs between services.** Send the body as `Content-Type: application/jdogo` to clients that ask for it with `Accept: application/jdogo`, and keep JSON for the rest. A Rust service can talk to Python, TypeScript, Java or any other JDogo SDK.
+- **Queues, logs and files.** Event batches, telemetry and exports shrink the most: in the benchmark, a Kafka batch is 88% smaller than JSON and a 500-point time series 85% smaller, still 50% and 59% smaller after gzip.
 
 ## Install
 
@@ -94,6 +122,14 @@ Numbers follow the spec: a whole float below 10^15 is written as an integer, oth
 ## Not in this release
 
 This crate is the codec. The AI helpers of the other SDKs (`ask()` and compute, the prompt builder and its instructions, the optimizer, MCP, context sync), the streaming reader and writer, and writing JDogo 1.x text are not included.
+
+## Learn more
+
+- [Rust on jdogo.dev](https://jdogo.dev/docs/sdk/rust): install, types, options, limits and errors
+- [Service-to-service transfer](https://jdogo.dev/docs/use-transfer): measurements, setup and rollout
+- [Format guide](https://jdogo.dev/docs/format) and the [specification](https://github.com/jdogo-dev/jdogo-spec)
+- [Benchmarks](https://jdogo.dev/benchmarks): every payload, format and model, from recorded runs
+- [Playground](https://jdogo.dev/playground): paste your own data and compare formats
 
 ## Development
 
