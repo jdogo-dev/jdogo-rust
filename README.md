@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://crates.io/crates/jdogo"><img src="https://raw.githubusercontent.com/jdogo-dev/jdogo/main/docs/images/readme/badges/crates.svg" alt="crates.io v3.0.1"></a>
+  <a href="https://crates.io/crates/jdogo"><img src="https://raw.githubusercontent.com/jdogo-dev/jdogo/main/docs/images/readme/badges/crates.svg" alt="crates.io v3.0.2"></a>
   <a href="https://docs.rs/jdogo"><img src="https://raw.githubusercontent.com/jdogo-dev/jdogo/main/docs/images/readme/badges/docsrs.svg" alt="docs.rs"></a>
   <a href="https://www.rust-lang.org"><img src="https://raw.githubusercontent.com/jdogo-dev/jdogo/main/docs/images/readme/badges/rust-ver.svg" alt="Rust 1.75+"></a>
   <a href="https://github.com/jdogo-dev/jdogo-spec"><img src="https://raw.githubusercontent.com/jdogo-dev/jdogo/main/docs/images/readme/badges/spec.svg" alt="Spec 2.3.2"></a>
