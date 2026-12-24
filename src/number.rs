@@ -3,7 +3,7 @@
 
 /// The shortest decimal digits that read back as |x|, and the exponent n with |x| = 0.d1d2... × 10^n.
 /// x must be finite and not zero.
-fn shortest_digits(x: f64) -> (String, i32) {
+pub(crate) fn shortest_digits(x: f64) -> (String, i32) {
     let s = format!("{:e}", x.abs()); // d.ddde-X, shortest round-trip digits
     let (mant, exp) = s.split_once('e').unwrap_or((&s, "0"));
     let e: i32 = exp.parse().unwrap_or(0);

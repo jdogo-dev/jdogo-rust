@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Compute (`jdogo::compute`), ported from the Python, TypeScript and Java SDKs.** `run_compute` parses a model's query expression (count, count distinct, sum, avg, min, max, median, group by with top / bottom / rank / having, ratio, percent; filters with `= != < <= > >= in and or not is null / is missing / is present`, nested fields and list items) and runs it over a list of records; model text is never executed. `run_compute_with_refs` also returns the ID (or index) of up to 1,000 matching rows. `verify_result` recounts the answer with a second, simpler evaluator (`passed`, `mismatch: ...` or `not checked: ...`). Also `schema_card`, `format_compute_prompt`, `format_routing_prompt`, `parse_compute_answer`, `question_for_compute`, `is_need_rows`, `is_group_by_query`, `find_id_column` and the `COMPUTE_INSTRUCTION` / `COMPUTE_ROUTING_INSTRUCTION` text. There is no `ask()`: the crate has no model client.
+- **Exact sums**, as in jdogo-js 3.0.3 and the Python and Java SDKs: `sum` adds each value as the decimal it is written as (0.1 + 0.2 is 0.3, whole totals past 2^53 are exact, a total no float holds comes back as `Value::BigInt` or its digits in a `Value::String`); `avg` divides the exact total; `median` takes the midpoint without overflow; an infinite or NaN value in an aggregate is an "out of range" error; `verify_result` recounts whole sums exactly, so a rounded total is a mismatch. No new dependency: a small decimal type in the crate does the arithmetic.
+- Tests run all 210 shared compute vectors of spec commit `abe7adc` and both instruction texts.
+
 
 ## v3.0.2 (2026-12-08)
 
