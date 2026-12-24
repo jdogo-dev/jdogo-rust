@@ -12,13 +12,15 @@
 //! ```
 //!
 //! The Rust SDK has no model client, so there is no `ask`: build the prompt with
-//! [`format_compute_prompt`] or [`format_routing_prompt`], send it with any client, read the reply
+//! [`format_compute_prompt`] (or [`format_full_compute_prompt`], with the data itself) or
+//! [`format_routing_prompt`], send it with any client, read the reply
 //! with [`parse_compute_answer`], run it with [`run_compute`] and check it with [`verify_result`].
 
 mod ast;
 mod card;
 mod check;
 mod exact;
+mod full;
 
 use crate::value::{Map, Value};
 use ast::{Agg, AggName, Cond, GroupBy, Head, Op, Query, Ratio};
@@ -29,6 +31,7 @@ use std::collections::{HashMap, HashSet};
 
 pub use card::schema_card;
 pub use check::verify_result;
+pub use full::format_full_compute_prompt;
 
 /// The instruction for a compute prompt: the model answers with one expression.
 pub const COMPUTE_INSTRUCTION: &str = concat!(
@@ -1211,7 +1214,7 @@ pub fn question_for_compute(question: &str) -> String {
 }
 
 /// The schema-card prompt: [`COMPUTE_INSTRUCTION`], the [`schema_card`] of `data`, then the question.
-/// (The other SDKs also offer a view with the whole data block; it needs their prompt module.)
+/// [`format_full_compute_prompt`] puts the data itself in the prompt instead (the `full` view).
 pub fn format_compute_prompt(question: &str, data: &Value) -> String {
     format!(
         "{COMPUTE_INSTRUCTION}\n\nSchema:\n{}\n\nQuestion: {}",

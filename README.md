@@ -132,6 +132,8 @@ assert_eq!(compute::verify_result(&expr, &rows, &r.value), "passed");
 # let _ = prompt;
 ```
 
+`compute::format_full_compute_prompt(question, &rows)` puts the data itself in the prompt, as readable JDogo, instead of the schema card (the `full` view of the other SDKs): more input tokens, but the model sees the values.
+
 There is no `ask()`: this crate has no model client, so you send the prompt yourself.
 
 ---
