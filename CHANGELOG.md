@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.1.1 (2026-12-25)
+
+All 11 JDogo SDKs are released together as 3.1.1, on jdogo-spec `471a217`. The only code change is in jdogo-js (TypeScript / JavaScript).
+
+- No changes in this SDK; it is released so every SDK keeps one version.
+
 ## v3.1.0 (2026-12-24)
 
 All 11 JDogo SDKs are released together as 3.1.0, on jdogo-spec `471a217` (218 shared compute cases).
