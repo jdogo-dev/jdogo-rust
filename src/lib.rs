@@ -25,6 +25,7 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+pub mod compute;
 mod decode;
 mod encode;
 mod error;

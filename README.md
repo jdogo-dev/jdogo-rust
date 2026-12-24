@@ -116,9 +116,29 @@ Full API & examples: **[jdogo.dev/docs/sdk/rust](https://jdogo.dev/docs/sdk/rust
 
 ---
 
+## Compute: exact answers from a model's expression
+
+A model writes a short query (`sum(amount) where status = "PAID"`) instead of the number, and `jdogo::compute` runs it over the data exactly: sums add each value as the decimal it is written as (0.1 + 0.2 is 0.3; whole totals past 2^53 stay exact), and `verify_result` recounts the answer with a second, simpler evaluator. The same grammar, results and schema card as the Python, TypeScript and Java SDKs (spec `fixtures/compute_vectors.json`).
+
+```rust
+use jdogo::{compute, jdogo, Value};
+
+let rows = jdogo!([{"status": "PAID", "amount": 0.1}, {"status": "PAID", "amount": 0.2}, {"status": "DUE", "amount": 5}]);
+let prompt = compute::format_compute_prompt("What is the paid total?", &rows); // send with any client
+let expr = compute::parse_compute_answer("sum(amount) where status = \"PAID\"").unwrap(); // the model's reply
+let r = compute::run_compute(&expr, &rows);
+assert_eq!(r.value, Value::Float(0.3));
+assert_eq!(compute::verify_result(&expr, &rows, &r.value), "passed");
+# let _ = prompt;
+```
+
+There is no `ask()`: this crate has no model client, so you send the prompt yourself.
+
+---
+
 ## Not in this release
 
-This crate is the codec. The AI helpers of the other SDKs (`ask()` and compute, the prompt builder and its instructions, the optimizer, MCP, context sync), the streaming reader and writer, and writing JDogo 1.x text are not included.
+This crate is the codec plus compute. The other AI helpers of the other SDKs (`ask()`, the prompt builder, the optimizer, MCP, context sync), the streaming reader and writer, and writing JDogo 1.x text are not included.
 
 <details>
 <summary><strong>Values and type mapping</strong></summary>
