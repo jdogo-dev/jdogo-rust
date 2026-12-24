@@ -198,14 +198,25 @@ fn recompute(q: &Query, data: &[Value]) -> C<Value> {
             }
             return Ok(super::exact::int_value(&total.plain()));
         }
-        return Ok(Value::Float(fsum(values.iter().map(|v| num_f64(v)))));
+        return Ok(match decimal_total_as_written(&values) {
+            Some((total, scale)) => decimal_text(total, scale),
+            None => Value::Float(fsum(values.iter().map(|v| num_f64(v)))),
+        });
     }
     if values.is_empty() {
         return Ok(Value::Null);
     }
     let n = values.len() as f64;
     Ok(match agg.name {
-        AggName::Avg => Value::Float(fsum(values.iter().map(|v| num_f64(v) / n))),
+        AggName::Avg => {
+            let exact = decimal_total_as_written(&values)
+                .map(|(total, scale)| num_f64(&decimal_text(total, scale)))
+                .filter(|t| t.is_finite());
+            match exact {
+                Some(t) => Value::Float(t / n),
+                None => Value::Float(fsum(values.iter().map(|v| num_f64(v) / n))), // divide first: no overflow
+            }
+        }
         AggName::Min | AggName::Max => {
             let want = if agg.name == AggName::Min {
                 Ordering::Less
@@ -232,6 +243,60 @@ fn recompute(q: &Query, data: &[Value]) -> C<Value> {
         }
         _ => return nc(agg.name.as_str()),
     })
+}
+
+/// The decimal total of numbers as written (1e14 + 0.001 - 1e14 is 0.001), as digits and a scale.
+/// `None` when a value is too small (scale past 40) or the total leaves the i128 range.
+fn decimal_total_as_written(values: &[&Value]) -> Option<(i128, u32)> {
+    let (mut total, mut scale) = (0i128, 0u32);
+    for v in values {
+        let text = match v {
+            Value::Float(f) => format!("{f:e}"),
+            Value::Int(i) => i.to_string(),
+            Value::BigInt(s) => s.clone(),
+            _ => return None,
+        };
+        let (mantissa, exp) = text.split_once('e').unwrap_or((&text, "0"));
+        let (int, frac) = mantissa.split_once('.').unwrap_or((mantissa, ""));
+        let s = frac.len() as i64 - exp.parse::<i64>().ok()?;
+        if s > 40 {
+            return None;
+        }
+        let mut digits: i128 = format!("{int}{frac}").parse().ok()?;
+        let s = if s < 0 {
+            digits = digits.checked_mul(10i128.checked_pow((-s) as u32)?)?;
+            0
+        } else {
+            s as u32
+        };
+        if s > scale {
+            total = total.checked_mul(10i128.checked_pow(s - scale)?)?;
+            scale = s;
+        }
+        total = total.checked_add(digits.checked_mul(10i128.checked_pow(scale - s)?)?)?;
+    }
+    Some((total, scale))
+}
+
+/// digits × 10^-scale as a number: a float when one holds it exactly, else its decimal text.
+fn decimal_text(total: i128, scale: u32) -> Value {
+    let digits = format!(
+        "{:0>width$}",
+        total.unsigned_abs(),
+        width = scale as usize + 1
+    );
+    let (int, frac) = digits.split_at(digits.len() - scale as usize);
+    let frac = frac.trim_end_matches('0');
+    let sign = if total < 0 { "-" } else { "" };
+    let text = if frac.is_empty() {
+        format!("{sign}{int}")
+    } else {
+        format!("{sign}{int}.{frac}")
+    };
+    match text.parse::<f64>() {
+        Ok(f) if py_float(f) == text || format!("{f}") == text => Value::Float(f),
+        _ => Value::String(text),
+    }
 }
 
 fn int_text(v: &Value) -> Option<String> {
@@ -314,8 +379,8 @@ fn close(a: &Value, b: &Value) -> bool {
 /// the result with `value`.
 ///
 /// Returns `"passed"`, `"mismatch: ..."` or `"not checked: <reason>"` (for queries outside the simple
-/// evaluator: nested paths, list fields, group-by, mixed types). Whole sums are recounted exactly, so
-/// a rounded total is a mismatch.
+/// evaluator: nested paths, list fields, group-by, mixed types). Sums are recounted exactly (decimals
+/// as written), so a rounded total is a mismatch.
 pub fn verify_result(expr: &str, data: &Value, value: &Value) -> String {
     let Some(rows) = data_rows(data) else {
         return "not checked: data is not a list of records".to_string();

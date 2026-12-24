@@ -203,7 +203,7 @@ fn check_case(c: &Value) -> Result<(), String> {
 fn every_compute_vector() {
     let v = fixture("compute_vectors.json");
     let cases = v.as_array().expect("a list of cases");
-    assert!(cases.len() >= 210, "only {} cases", cases.len());
+    assert!(cases.len() >= 218, "only {} cases", cases.len());
     let mut failures = Vec::new();
     for c in cases {
         if let Err(e) = check_case(c) {
@@ -291,6 +291,25 @@ fn exact_sums() {
     assert!(
         verify_result("sum(v)", &big, &Value::Float(1.8446744073709552e19)).starts_with("mismatch")
     );
+}
+
+#[test]
+fn group_scores_and_checks_use_exact_totals() {
+    let data = from_json(
+        r#"[{"team": "A", "v": 100000000000000}, {"team": "A", "v": 0.001},
+            {"team": "A", "v": -100000000000000}, {"team": "B", "v": 0.0005}]"#,
+    )
+    .unwrap();
+    let a = Value::String("A".into());
+    assert_eq!(run_compute("top group by team with sum(v)", &data).value, a);
+    assert_eq!(
+        run_compute("bottom group by team with avg(v)", &data).value,
+        a
+    );
+    let expr = "sum(v) where team = \"A\"";
+    assert_eq!(run_compute(expr, &data).value, Value::Float(0.001));
+    assert_eq!(verify_result(expr, &data, &Value::Float(0.001)), "passed");
+    assert!(verify_result(expr, &data, &Value::Int(0)).starts_with("mismatch"));
 }
 
 #[test]
