@@ -984,17 +984,25 @@ fn evaluate_group(
                             py_str(&v)
                         )));
                     }
-                    vals.push(num_f64(&v));
+                    vals.push(v);
                 }
             }
             if vals.is_empty() {
                 (sub == AggName::Sum).then_some(0.0)
-            } else {
-                let s: f64 = vals.iter().sum();
+            } else if vals.iter().any(|v| !num_f64(v).is_finite()) {
+                let s: f64 = vals.iter().map(|v| num_f64(v)).sum();
                 Some(if sub == AggName::Sum {
                     s
                 } else {
                     s / vals.len() as f64
+                })
+            } else {
+                // the exact total, rounded once: groups rank by the totals they report
+                let total = dec_total(&vals);
+                Some(if sub == AggName::Sum {
+                    total.to_f64()
+                } else {
+                    total.div_to_f64(vals.len() as u64)
                 })
             }
         };
@@ -1033,11 +1041,11 @@ fn evaluate_group(
                 .unwrap_or(Ordering::Equal)
                 .then(a.1.cmp(&b.1))
         });
-        if ordered.len() > limit && (ordered[limit - 1].0 - ordered[limit].0).abs() < 1e-9 {
+        if ordered.len() > limit && ordered[limit - 1].0 == ordered[limit].0 {
             let cut = ordered[limit - 1].0;
             let tied: Vec<String> = ordered
                 .iter()
-                .filter(|(s, _, _)| (s - cut).abs() < 1e-9)
+                .filter(|(s, _, _)| *s == cut)
                 .map(|(_, _, k)| py_str(k))
                 .collect();
             return Ok(ComputeResult::fail(format!(
@@ -1058,10 +1066,8 @@ fn evaluate_group(
             .unwrap_or(Ordering::Equal)
     });
     let win = ordered[0].0;
-    let mut tied: Vec<&(f64, usize, &Value)> = ordered
-        .iter()
-        .filter(|(s, _, _)| (s - win).abs() < 1e-9)
-        .collect();
+    let mut tied: Vec<&(f64, usize, &Value)> =
+        ordered.iter().filter(|(s, _, _)| *s == win).collect();
     if tied.len() > 1 {
         tied.sort_by_key(|t| t.1);
         let names: Vec<String> = tied.iter().map(|(_, _, k)| py_str(k)).collect();
